@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BookNow – Book a hall for your event</title>
+<style>
+:root{--bg:#f8f7f3;--cd:#fff;--tx:#1b2330;--mu:#667085;--ac:#0f766e;--a2:#e4f3f1;--bd:#e3e1d9}
+@media(prefers-color-scheme:dark){:root{--bg:#13161b;--cd:#1c2027;--tx:#eceff4;--mu:#9aa4b2;--ac:#2dd4bf;--a2:#16312e;--bd:#2b313a}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+nav{display:flex;justify-content:space-between;align-items:center;padding:14px 5vw;background:var(--cd);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+.logo{font-weight:800;font-size:22px;color:var(--ac);cursor:pointer}nav a{margin-left:16px;cursor:pointer;color:var(--tx)}
+.hero{padding:56px 5vw;background:var(--a2)}.hero h1{font-size:clamp(26px,4vw,40px);margin:0 0 6px}.wrap{max-width:1050px;margin:0 auto;padding:20px 5vw}
+.card{background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:12px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+button{font:inherit;padding:9px 16px;border-radius:8px;border:1px solid var(--ac);background:var(--ac);color:#fff;cursor:pointer}button.o{background:none;color:var(--ac)}button:disabled{opacity:.4}
+input,select{font:inherit;padding:9px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);width:100%}label{font-size:13px;color:var(--mu);display:block;margin-bottom:3px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>div{flex:1;min-width:140px}.tag{display:inline-block;background:var(--a2);color:var(--ac);border-radius:20px;padding:1px 10px;font-size:12px;margin:0 4px 4px 0}
+.mu{color:var(--mu);font-size:13px}.pr{font-weight:700}.slot{padding:8px 12px;border:1px solid var(--bd);border-radius:8px;cursor:pointer;margin:0 6px 6px 0;display:inline-block}.slot.on{border-color:var(--ac);background:var(--a2)}.slot.x{opacity:.35;text-decoration:line-through;cursor:default}
+.ph{height:110px;border-radius:10px;margin-bottom:10px;display:flex;align-items:flex-end;padding:10px;color:#fff;font-weight:600}
+.modal{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:9}.modal .card{width:min(420px,92vw)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd);white-space:nowrap}th{color:var(--mu);font-weight:600}.kpi{font-size:22px;font-weight:700}button.sm{padding:3px 10px;font-size:12px}.good{color:var(--ac);font-size:13px;margin:6px 0}
+.err{color:#d92d20;font-size:13px;margin:6px 0}@media(prefers-color-scheme:dark){.err{color:#f97066}}
+.note{background:var(--a2);color:var(--ac);padding:8px 14px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.chip{cursor:pointer}
+</style></head><body>
+<nav><div class="logo" onclick="go('home')">BookNow</div><div id="nv"></div></nav><div id="app"></div><div id="md"></div>
+<script>
+// ---- Simulated, anonymised providers (names/streets invented; unit numbers retained in the address) ----
+let seed=42;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,pick=a=>a[Math.floor(rnd()*a.length)];
+const AREAS=['Central','North','North-East','East','West','South'],SL=['Morning 09:00–13:00','Afternoon 14:00–18:00','Evening 19:00–23:00'];
+const TY=[['Community Hall',80,400],['Function Room',30,120],['Ballroom',200,480],['Event Loft',40,150],['Garden Pavilion',60,250],['Meeting Suite',15,50]],AC={Central:'#0f766e',North:'#7c3aed','North-East':'#b45309',East:'#be123c',West:'#1d4ed8',South:'#4d7c0f'};
+const ST=['Jalan Mawar Biru','Lorong Teratai','Cendana Avenue','Kenari Road','Merbau Crescent','Pelita Drive','Rimba Walk','Bayan Lane','Sentul Street','Tanjong Baru Road'];
+const PF={Central:['04','07','18','23'],North:['73','75','76'],'North-East':['53','54','82'],East:['40','42','46'],West:['60','64','68'],South:['09','10','11']};
+const venues=Array.from({length:50},(_,i)=>{const t=pick(TY),cap=Math.round((t[1]+rnd()*(t[2]-t[1]))/5)*5,a=pick(AREAS);
+ const unit='#'+String(1+Math.floor(rnd()*25)).padStart(2,'0')+'-'+String(1+Math.floor(rnd()*400)).padStart(3,'0');
+ return{id:i,vid:'SP-'+(100+i),name:`Venue ${String(i+1).padStart(2,'0')} · ${t[0]}`,type:t[0],street:`${1+Math.floor(rnd()*180)} ${pick(ST)}`,unit,postal:pick(PF[a])+String(Math.floor(rnd()*10000)).padStart(4,'0'),area:a,cap,hr:Math.round(40+cap*(.35+rnd()*.6)),amen:[pick(['Air-con','Open-air']),'Projector','Sound system','Parking'].slice(0,2+Math.floor(rnd()*3)),slots:SL.filter(()=>rnd()>.15),rating:(3.8+rnd()*1.2).toFixed(1),c:AC[a],days:(i*7+3)%5<2?'Mon-Fri':'Mon-Sun',st:'Active'}});
+// ---- App ----
+const S={err:'',msg:'',ot:'ov',rate:10,v:'home',q:{d:'',g:50,a:'',t:''},sel:null,slot:null,users:[],me:null,bk:[],ok:null,nlq:'',nlNote:''};
+const $=s=>document.querySelector(s),m$=n=>'S$'+Math.round(n).toLocaleString(),hs=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const wk=d=>[0,6].includes(new Date(d+'T00:00:00').getDay()),free=(v,d,s)=>v.slots.includes(s)&&!(v.days==='Mon-Fri'&&wk(d))&&hs(v.id+d+s)%10>2,fee=(v,d)=>Math.round(v.hr*4*([0,6].includes(new Date(d).getDay())?1.2:1));
+const addr=v=>`${v.street}, ${v.unit}, Singapore ${v.postal}`;
+const gmsg=v=>S.q.g>v.cap?`This venue holds a maximum of ${v.cap} guests. Please enter ${v.cap} or fewer.`:(!(S.q.g>=1)?'Please enter at least 1 guest.':'');
+function gchk(el){const v=venues[S.sel];S.q.g=+el.value;const m=gmsg(v);$('#ge').textContent=m;const b=$('#bk');if(b)b.disabled=!!m||!(S.q.d&&S.slot)}
+function go(v,x){Object.assign(S,{v},x||{});S.err='';S.msg='';if(v==='home'){S.q.d='';S.nlq='';S.nlNote=''}R();scrollTo(0,0)}
+function R(){$('#nv').innerHTML=`<a onclick="go('home')">Browse halls</a>`+(S.me?`<a onclick="go('mine')">${{vendor:'Vendor dashboard',owner:'Owner dashboard'}[S.me.role]||'My bookings'}</a><a onclick="S.me=null;go('home')">Sign out (${S.me.name})</a>`:`<a onclick="auth('login')">Log in</a> <button class="o" style="margin-left:12px" onclick="auth('up')">Sign up</button>`);
+ $('#app').innerHTML=({home,det,mine,pay,ok:okv}[S.v])()}
+function cards(){const{d,g,a,t}=S.q;const r=venues.filter(v=>v.st==='Active'&&v.cap>=g&&(!a||v.area===a)&&(!t||v.type===t)&&(!d||SL.some(s=>free(v,d,s)))).sort((x,y)=>x.hr-y.hr);
+ return`<p class="mu">${r.length} halls found${d?' for '+d:''}</p><div class="grid">`+r.map(v=>`<div class="card"><div class="ph" style="background:${v.c}">${v.type} · Max ${v.cap} guests</div><b>${v.name}</b> <span class="mu">★${v.rating}</span><div class="mu">${addr(v)} (${v.area})</div><div class="mu" style="margin-top:4px"><b>Available:</b> ${v.days}<br>${v.slots.join(', ')}</div><p>${v.amen.map(x=>`<span class="tag">${x}</span>`).join('')}</p><span class="pr">${m$(v.hr)}</span><span class="mu"> / hour</span><p><button onclick="go('det',{sel:${v.id},slot:null})">View &amp; book</button></p></div>`).join('')+'</div>'}
+const home=()=>`<div class="hero"><h1>Find and book the perfect hall</h1><p class="mu">Browse venues, check dates and book in minutes.</p><div class="card"><div class="row"><div style="flex:3"><label>Ask in your own words</label><input id="nl" value="${esc(S.nlq)}" placeholder="e.g. a ballroom for 200 people in Central next Saturday" onkeydown="if(event.key==='Enter')nlGo()"></div><div><button onclick="nlGo()">Search</button></div></div>
+<div class="mu" style="margin-top:6px">${S.nlNote==='NONE'?'I couldn\u2019t pick out guests, area, type or date from that. Try something like \u201ca ballroom for 200 people in Central next Saturday\u201d.':S.nlNote?'Understood: '+S.nlNote:'Try: <span class="tag chip" onclick="nlTry(this)">a ballroom for 200 people in Central next Saturday</span><span class="tag chip" onclick="nlTry(this)">a garden pavilion for 80 guests in the East tomorrow</span><span class="tag chip" onclick="nlTry(this)">a meeting suite for 20 people</span>'}</div>
+<div class="mu" style="margin-top:4px">Demo: this search reads your words on this page and matches them to the filters \u2014 it does not call an AI service.</div>
+<div class="row" style="margin-top:10px"><div><label>Guests</label><select id="g" onchange="srch()">${Array.from({length:Math.ceil(Math.max(...venues.map(v=>v.cap))/50)},(_,i)=>`<option value="${(i+1)*50}" ${S.q.g>i*50&&S.q.g<=(i+1)*50?'selected':''}>${i*50+1}-${(i+1)*50} guests</option>`).join('')}</select></div><div><label>Area</label><select id="a" onchange="srch()"><option value="">Any</option>${AREAS.map(a=>`<option ${S.q.a===a?'selected':''}>${a}</option>`).join('')}</select></div><div><label>Type</label><select id="t" onchange="srch()"><option value="">Any</option>${TY.map(t=>`<option ${S.q.t===t[0]?'selected':''}>${t[0]}</option>`).join('')}</select></div><div><button onclick="srch()">Search</button></div></div></div></div><div class="wrap"><div class="note">Mock-up: listings are simulated and anonymised.</div>${cards()}</div>`;
+function srch(){S.nlq='';S.nlNote='';S.q={d:S.q.d,g:+$('#g').value||1,a:$('#a').value,t:$('#t').value};R()}
+// ---- Natural-language search (demo: parsed on this page, no AI service is called) ----
+const WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],MN2=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtD=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const showD=d=>WD[d.getDay()].slice(0,3)+' '+d.getDate()+' '+MN2[d.getMonth()]+' '+d.getFullYear();
+function nlParse(q){
+  const s=' '+String(q||'').toLowerCase()+' ';
+  const r={g:null,a:null,t:null,d:null,parts:[]};
+  let m=s.match(/(\d{1,4})\s*(?:people|persons|person|guests|guest|pax)\b/);
+  if(m){r.g=+m[1];r.parts.push(r.g+' guests')}
+  const areas=[['north-east','North-East'],['north east','North-East'],['northeast','North-East'],['central','Central'],['north','North'],['east','East'],['west','West'],['south','South']];
+  for(const [k,v] of areas){if(new RegExp('\\b'+k.replace(/-/g,'[- ]')+'\\b').test(s)){r.a=v;r.parts.push(v);break}}
+  const types=[['community hall','Community Hall'],['function room','Function Room'],['ballroom','Ballroom'],['event loft','Event Loft'],['garden pavilion','Garden Pavilion'],['pavilion','Garden Pavilion'],['meeting suite','Meeting Suite'],['meeting room','Meeting Suite'],['loft','Event Loft']];
+  for(const [k,v] of types){if(s.includes(k)){r.t=v;r.parts.push(v);break}}
+  const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const add=n=>{const d=new Date(today);d.setDate(d.getDate()+n);return d};
+  const nextWd=(wd,strict)=>{let n=(wd-today.getDay()+7)%7;if(n===0)n=strict?7:0;return add(n)};
+  const comingSat=()=>add((6-today.getDay()+7)%7);
+  const dm=s.match(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b(?:\s+(\d{4}))?/);
+  if(dm){const mo=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(dm[2]);let y=dm[3]?+dm[3]:today.getFullYear();let dt=new Date(y,mo,+dm[1]);if(!dm[3]&&dt<today)dt=new Date(y+1,mo,+dm[1]);r.d=fmtD(dt)}
+  else if(/(\d{4})-(\d{2})-(\d{2})/.test(s))r.d=s.match(/(\d{4})-(\d{2})-(\d{2})/)[0];
+  else if(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/.test(s)){const p=s.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/);let y=p[3]?+p[3]:today.getFullYear();let dt=new Date(y,+p[2]-1,+p[1]);if(!p[3]&&dt<today)dt=new Date(y+1,+p[2]-1,+p[1]);r.d=fmtD(dt)}
+  else if(/\btomorrow\b/.test(s))r.d=fmtD(add(1));
+  else if(/\btoday\b/.test(s))r.d=fmtD(today);
+  else if(/next\s+weekend/.test(s)){const d=comingSat();d.setDate(d.getDate()+7);r.d=fmtD(d)}
+  else if(/\bweekend\b/.test(s))r.d=fmtD(comingSat());
+  else{const wmap={sunday:0,sun:0,monday:1,mon:1,tuesday:2,tue:2,wednesday:3,wed:3,thursday:4,thu:4,friday:5,fri:5,saturday:6,sat:6};
+    const wm=s.match(/\b(next\s+)?(sunday|sun|monday|mon|tuesday|tue|wednesday|wed|thursday|thu|friday|fri|saturday|sat)\b/);
+    if(wm)r.d=fmtD(nextWd(wmap[wm[2]],!!wm[1]))}
+  if(r.d){const dd=new Date(r.d+'T00:00:00');r.parts.push(showD(dd))}
+  return r}
+function nlGo(){const q=($('#nl').value||'').trim();S.nlq=q;const r=nlParse(q);
+  if(!r.parts.length){S.nlNote='NONE';R();return}
+  S.q={d:r.d||'',g:r.g||1,a:r.a||'',t:r.t||''};S.nlNote=r.parts.join(' · ');R()}
+function nlTry(el){const inp=$('#nl');if(inp){inp.value=el.textContent;nlGo()}}
+// ---- end natural-language search ----
+function det(){const v=venues[S.sel],d=S.q.d;return`<div class="wrap"><button class="o" onclick="go('home')">← Back to results</button><div class="card" style="margin-top:12px"><div class="ph" style="background:${v.c};height:150px">${v.type} · Max ${v.cap} guests</div><h2 style="margin:.2em 0">${v.name}</h2><div class="mu">${addr(v)} (${v.area})</div><div class="mu">Vendor ${v.vid} · capacity ${v.cap} · open ${v.days} · ★${v.rating}</div><p>${v.amen.map(x=>`<span class="tag">${x}</span>`).join('')}</p>
+<div class="row"><div style="max-width:200px"><label>Event date</label><input type="date" id="d2" value="${d}" onchange="S.q.d=this.value;S.slot=null;R()"></div><div style="max-width:140px"><label>Guests (max ${v.cap})</label><input type="number" id="g2" value="${S.q.g}" min="1" max="${v.cap}" oninput="gchk(this)"></div></div><div class="err" id="ge">${gmsg(v)}</div>
+<h3>Time slots</h3>${d?(SL.filter(s=>free(v,d,s)).map(s=>`<span class="slot ${S.slot===s?'on':''}" onclick="S.slot='${s}';R()">${s}</span>`).join('')||'<p class="err">'+(v.days==='Mon-Fri'&&wk(d)?'This venue is open Mon-Fri only. Please pick a weekday.':'No slots available on this date. Please try another date.')+'</p>'):'<p class="mu">Open '+v.days+': '+v.slots.join(', ')+'. Pick a date above to see what is free.</p>'}
+<p class="pr" style="font-size:18px">${d?m$(fee(v,d))+' per 4-hour slot':m$(v.hr)+' per hour'}</p>${S.err?`<p class="err">${S.err}</p>`:''}<button id="bk" ${d&&S.slot&&!gmsg(v)?'':'disabled'} onclick="book()">Book this hall</button></div></div>`}
+function book(){if(!S.me){auth('up','Create an account to complete your booking');return}if(S.me.role!=='customer'){S.err='Please use a customer account to book.';R();return}const v=venues[S.sel];if(gmsg(v)){R();return}S.pend={vid:v.id,n:v.name,d:S.q.d,s:S.slot,g:S.q.g,t:fee(v,S.q.d)};go('pay',{pm:'card',perr:''})}
+const pay=()=>{const p=S.pend;return`<div class="wrap"><button class="o" onclick="go('det')">&larr; Back to hall</button><div class="row" style="align-items:start;margin-top:12px"><div class="card" style="flex:2;min-width:280px"><h2 style="margin-top:0">Payment</h2><div class="note">Demo only - no real payment is taken. Test card details are pre-filled so you can just press Pay. (To see a declined payment, change the card number to 4000 0000 0000 0002.)</div>
+<span class="slot ${S.pm==='card'?'on':''}" onclick="S.pm='card';S.perr='';R()">Credit / debit card</span><span class="slot ${S.pm==='paynow'?'on':''}" onclick="S.pm='paynow';S.perr='';R()">PayNow (QR)</span>
+${S.pm==='card'?`<label>Name on card</label><input id="cn" autocomplete="off" value="Demo Customer"><br><br><label>Card number</label><input id="cc" maxlength="19" value="4242 4242 4242 4242" placeholder="4242 4242 4242 4242" oninput="this.value=this.value.replace(/\D/g,'').slice(0,16).replace(/(.{4})/g,'$1 ').trim()"><br><br><div class="row"><div><label>Expiry (MM/YY)</label><input id="cx" maxlength="5" value="12/29" placeholder="MM/YY"></div><div><label>CVV</label><input id="cv" maxlength="4" value="123" placeholder="123"></div></div>`:`<div style="text-align:center;padding:14px"><div class="mu" style="width:150px;height:150px;margin:auto;border:2px dashed var(--bd);border-radius:10px;display:flex;align-items:center;justify-content:center">Simulated QR</div><p class="mu">Scan with your banking app, then tap the button below.</p></div>`}
+<div class="err" id="pe">${S.perr||''}</div><button id="pb" onclick="payNow()">Pay ${m$(p.t)}</button></div>
+<div class="card" style="flex:1;min-width:240px"><h3 style="margin-top:0">Order summary</h3><b>${p.n}</b><div class="mu">${p.d} · ${p.s}<br>${p.g} guests</div><p class="pr" style="font-size:18px">Total ${m$(p.t)}</p></div></div></div>`};
+function payNow(){let e='';const c=S.pm==='card'?($('#cc').value||'').replace(/\s/g,''):'';
+if(S.pm==='card'){const n=($('#cn').value||'').trim(),x=($('#cx').value||'').trim(),v=($('#cv').value||'').trim();
+ if(!n)e='Please enter the name on the card.';else if(!/^\d{16}$/.test(c))e='Card number must be 16 digits.';else if(!/^(0[1-9]|1[0-2])\/\d{2}$/.test(x))e='Expiry must be in MM/YY format.';
+ else{const[m,y]=x.split('/').map(Number),t=new Date();if(2000+y<t.getFullYear()||(2000+y===t.getFullYear()&&m<t.getMonth()+1))e='This card has expired.'}
+ if(!e&&!/^\d{3,4}$/.test(v))e='CVV must be 3 or 4 digits.'}
+S.perr=e;$('#pe').textContent=e;if(e)return;
+const b=$('#pb');b.disabled=true;b.textContent='Processing payment...';
+setTimeout(()=>{if(c==='4000000000000002'){S.perr='Payment declined by the issuing bank (simulated). Please try another card.';$('#pe').textContent=S.perr;b.disabled=false;b.textContent='Pay '+m$(S.pend.t);return}
+ S.ok={...S.pend,cust:S.me.name,ref:'BN-'+(100000+Math.floor(Math.random()*899999)),txn:'TX-'+Math.floor(Math.random()*9e8+1e8),pay:S.pm==='card'?'Card ending '+c.slice(-4):'PayNow'};S.bk.unshift(S.ok);go('ok')},1600)}
+const okv=()=>`<div class="wrap"><div class="card" style="text-align:center"><h2>🎉 Booking confirmed</h2><p>Reference <b>${S.ok.ref}</b><br>${S.ok.n} · ${S.ok.d} · ${S.ok.s}<br>${S.ok.g} guests</p><p>Payment received: <b>${m$(S.ok.t)}</b> via ${S.ok.pay}<br><span class="mu">Transaction ${S.ok.txn} (simulated)</span></p><button onclick="go('mine')">View my bookings</button></div></div>`;
+const MN=['Jul','Aug','Sep','Oct','Nov','Dec'];
+const SEED=Array.from({length:60},(_,k)=>{const v=venues[hs('b'+k)%50],mo=hs('m'+k)%6,d=1+hs('d'+k)%(mo===5?9:27);return{ref:'BN-'+(200000+k),vid:v.id,date:`2026-${String(7+mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`,amt:Math.round(v.hr*4*(hs('a'+k)%3?1:1.2)),g:Math.min(v.cap,10+hs('g'+k)%140),cust:'Customer C-'+(1000+hs('c'+k)%900)}});
+const allB=()=>[...S.bk.map(b=>({ref:b.ref,vid:b.vid,date:b.d,amt:b.t,g:b.g,cust:b.cust||'Customer'})),...SEED].sort((a,b)=>a.date<b.date?1:-1);
+const bar=(l,v,mx,t)=>`<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><span class="mu" style="width:80px">${l}</span><div style="flex:1;background:var(--a2);border-radius:6px"><div style="width:${mx?Math.max(2,v/mx*100):0}%;background:var(--ac);height:14px;border-radius:6px"></div></div><span class="mu" style="width:70px;text-align:right">${t}</span></div>`;
+const tbl=(h,rows)=>`<div style="overflow-x:auto"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`;
+function setSt(id,st){venues[id].st=st;R()}
+function saveRate(){const n=+$('#rt').value;if($('#rt').value===''||!(n>=0&&n<=50)){S.err='Commission must be a number between 0 and 50.';R();return}S.rate=n;S.err='';S.msg='Commission rate saved.';R()}
+function own(){const B=allB(),r=S.rate/100,gross=B.reduce((a,b)=>a+b.amt,0),cnt=x=>venues.filter(v=>v.st===x).length,vb=id=>B.filter(b=>b.vid===id),rev=id=>vb(id).reduce((a,b)=>a+b.amt,0);
+const T=[['ov','Overview'],['vn','Vendors'],['bk','Bookings'],['st','Settings']];let body='';
+if(S.ot==='ov'){const mon=MN.map((m,i)=>B.filter(b=>+b.date.slice(5,7)===7+i).reduce((a,b)=>a+b.amt,0)),mx=Math.max(...mon),ar=AREAS.map(a=>[a,B.filter(b=>venues[b.vid].area===a).length]),ax=Math.max(...ar.map(x=>x[1])),top=venues.map(v=>[v,rev(v.id)]).sort((a,b)=>b[1]-a[1]).slice(0,5);
+body=`<div class="grid">${[['Gross booking value',m$(gross)],['Commission earned ('+S.rate+'%)',m$(gross*r)],['Total bookings',B.length],['Active vendors',cnt('Active')],['Pending approval',cnt('Pending')],['Suspended vendors',cnt('Suspended')],['Registered users',128+S.users.filter(u=>u.role==='customer').length]].map(([k,v])=>`<div class="card"><div class="mu">${k}</div><div class="kpi">${v}</div></div>`).join('')}</div><div class="row" style="align-items:stretch"><div class="card"><h3 style="margin-top:0">Booking value by month</h3>${mon.map((v,i)=>bar(MN[i],v,mx,m$(v))).join('')}</div><div class="card"><h3 style="margin-top:0">Bookings by area</h3>${ar.map(([a,v])=>bar(a,v,ax,v)).join('')}</div></div><div class="card"><h3 style="margin-top:0">Top vendors by revenue</h3>${tbl(['Vendor','Area','Bookings','Revenue'],top.map(([v,x])=>[v.name,v.area,vb(v.id).length,m$(x)]))}</div>`}
+else if(S.ot==='vn'){const o={Pending:0,Active:1,Suspended:2};const rows=[...venues].sort((a,b)=>o[a.st]-o[b.st]||rev(b.id)-rev(a.id)).map(v=>[v.vid,v.name,v.area,v.days,vb(v.id).length,m$(rev(v.id)),`<span class="tag">${v.st}</span>`,v.st==='Pending'?`<button class="sm" onclick="setSt(${v.id},'Active')">Approve</button>`:v.st==='Active'?`<button class="sm o" onclick="setSt(${v.id},'Suspended')">Suspend</button>`:`<button class="sm" onclick="setSt(${v.id},'Active')">Reactivate</button>`]);
+body=`<div class="card"><p class="mu" style="margin-top:0">New vendor listings wait here for approval. Suspended vendors are hidden from customers.</p>${tbl(['ID','Vendor','Area','Open days','Bookings','Revenue','Status','Action'],rows)}</div>`}
+else if(S.ot==='bk')body=`<div class="card">${tbl(['Reference','Event date','Vendor','Customer','Guests','Amount','Commission'],B.map(b=>[b.ref,b.date,venues[b.vid].name,b.cust,b.g,m$(b.amt),m$(b.amt*r)]))}</div>`;
+else body=`<div class="card" style="max-width:420px"><h3 style="margin-top:0">Platform settings</h3><label>Commission rate on each booking (%)</label><input id="rt" type="number" min="0" max="50" value="${S.rate}">${S.err?`<p class="err">${S.err}</p>`:''}${S.msg?`<p class="good">${S.msg}</p>`:''}<p><button onclick="saveRate()">Save</button></p></div>`;
+return`<div class="wrap"><h2>Site owner dashboard</h2><div class="note">Demo data: bookings before today are simulated. Bookings you make in this session are added.</div><p>${T.map(([k,l])=>`<span class="slot ${S.ot===k?'on':''}" onclick="S.ot='${k}';R()">${l}</span>`).join('')}</p>${body}</div>`}
+function mine(){if(!S.me)return home();if(S.me.role==='owner')return own();if(S.me.role==='customer')return`<div class="wrap"><h2>My bookings</h2>${S.bk.map(b=>`<div class="card"><b>${b.n}</b> <span class="mu">${b.ref}</span><br>${b.d} · ${b.s} · ${b.g} guests · <span class="pr">${m$(b.t)}</span> <span class="tag">Paid</span></div>`).join('')||'<p class="mu">No bookings yet.</p>'}</div>`;
+ return`<div class="wrap"><h2>Vendor dashboard</h2><div class="card"><h3>List new premises</h3><div class="row"><div><label>Premises name</label><input id="n"></div><div><label>Address &amp; unit no.</label><input id="ad" placeholder="e.g. 10 Sample Road, #03-12"></div><div><label>Max capacity</label><input id="c" type="number"></div><div><label>Price per hour (S$)</label><input id="p" type="number"></div><div><label>Available days</label><select id="dy"><option>Mon-Sun</option><option>Mon-Fri</option></select></div></div><p><label>Time slots</label>${SL.map(s=>`<label style="display:inline;color:var(--tx);margin-right:12px"><input type="checkbox" style="width:auto" class="sl" value="${s}" checked> ${s}</label>`).join('')}</p>${S.err?`<p class="err">${S.err}</p>`:''}<button onclick="addV()">Publish listing</button></div><h3>Your listings</h3>${S.me.l.map(v=>`<div class="card"><b>${v.name}</b> <span class="tag">${v.cap} guests</span> <span class="tag">${m$(v.hr)}/hr</span> <span class="tag">${v.st==='Pending'?'Pending approval':v.st}</span><div class="mu">${v.street}</div></div>`).join('')||'<p class="mu">None yet.</p>'}</div>`}
+function addV(){const n=$('#n').value;if(!n){S.err='Please enter a premises name.';R();return}S.err='';const v={id:venues.length,vid:'SP-'+(100+venues.length),name:n,type:'Function Room',street:$('#ad').value,unit:'',postal:'',area:'Central',cap:+$('#c').value||50,hr:+$('#p').value||100,amen:['Air-con'],slots:[...document.querySelectorAll('.sl:checked')].map(x=>x.value),rating:'New',c:AC.Central,days:$('#dy').value,st:'Pending'};venues.push(v);S.me.l.push(v);R()}
+function auth(mode,msg){$('#md').innerHTML=`<div class="modal"><div class="card"><h3>${mode==='up'?'Create account':'Log in'}</h3>${msg?`<p class="mu">${msg}</p>`:''}${mode==='up'?`<label>I am a</label><select id="r"><option value="customer">Customer – booking a hall</option><option value="vendor">Vendor – listing premises</option><option value="owner">Service Provider – site owner (demo)</option></select><br><br><label>Name / business name</label><input id="nm"><br><br>`:''}<label>Email</label><input id="em"><br><br><label>Password</label><input type="password"><br><br><button onclick="doAuth('${mode}')">${mode==='up'?'Sign up':'Log in'}</button> <button class="o" onclick="$('#md').innerHTML=''">Cancel</button></div></div>`}
+function doAuth(mode){const em=$('#em').value||'guest@example.com';let u=S.users.find(x=>x.em===em);if(!u){u={em,role:mode==='up'?$('#r').value:'customer',name:mode==='up'?($('#nm').value||'Guest'):em.split('@')[0],l:[]};S.users.push(u)}S.me=u;$('#md').innerHTML='';if(S.v==='det'&&u.role==='customer'&&S.slot)book();else R()}
+R();
+</script></body></html>
